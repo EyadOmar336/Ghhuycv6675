@@ -7,12 +7,17 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - name: Checkout
+      - name: Checkout repository
         uses: actions/checkout@v4
 
       - name: Setup Node.js
@@ -26,18 +31,31 @@ jobs:
           distribution: temurin
           java-version: 21
 
+      - name: Check project files
+        run: |
+          test -f package.json || {
+            echo "ERROR: package.json was not found in the repository root."
+            exit 1
+          }
+
       - name: Install dependencies
-        run: npm install
+        run: npm install --legacy-peer-deps
+
+      - name: Install Capacitor Android
+        run: npm install @capacitor/android@^7.4.3 --legacy-peer-deps
 
       - name: Build web app
         run: npm run build
 
-      - name: Setup Capacitor Android
+      - name: Add Android platform if missing
         run: |
-          npm install @capacitor/android@^7.4.3
-          npx cap add android
+          if [ ! -d android ]; then
+            npx cap add android
+          else
+            echo "Android platform already exists."
+          fi
 
-      - name: Sync Android
+      - name: Sync Capacitor
         run: npx cap sync android
 
       - name: Build APK
@@ -51,4 +69,6 @@ jobs:
         with:
           name: Ohm-Meter-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
           
